@@ -57,18 +57,40 @@ jobs:
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
-      - name: Generate .config (pt1500_h10_2p5g + WireGuard + AdGuard Home)
+      - name: Generate .config (pt1500_h10_2p5g + LuCI + WireGuard + AdGuard Home)
         run: |
-          printf 'CONFIG_TARGET_rtl9617c=y\nCONFIG_TARGET_rtl9617c_generic=y\nCONFIG_TARGET_rtl9617c_generic_DEVICE_youhua_pt1500_h10_2p5g=y\nCONFIG_PACKAGE_wireguard-tools=y\nCONFIG_PACKAGE_kmod-wireguard=y\nCONFIG_PACKAGE_luci-proto-wireguard=y\nCONFIG_PACKAGE_adguardhome=y\nCONFIG_PACKAGE_luci-app-adguardhome=y\n' > .config
+          printf '%s\n' \
+            'CONFIG_TARGET_rtl9617c=y' \
+            'CONFIG_TARGET_rtl9617c_generic=y' \
+            'CONFIG_TARGET_rtl9617c_generic_DEVICE_youhua_pt1500_h10_2p5g=y' \
+            'CONFIG_PACKAGE_luci=y' \
+            'CONFIG_PACKAGE_luci-i18n-base-zh-cn=y' \
+            'CONFIG_PACKAGE_luci-i18n-firewall-zh-cn=y' \
+            'CONFIG_PACKAGE_autocore=y' \
+            'CONFIG_PACKAGE_luci-app-cpufreq=y' \
+            'CONFIG_PACKAGE_block-mount=y' \
+            'CONFIG_PACKAGE_kmod-nf-nathelper=y' \
+            'CONFIG_PACKAGE_default-settings=y' \
+            'CONFIG_PACKAGE_wireguard-tools=y' \
+            'CONFIG_PACKAGE_kmod-wireguard=y' \
+            'CONFIG_PACKAGE_luci-proto-wireguard=y' \
+            'CONFIG_PACKAGE_luci-i18n-wireguard-zh-cn=y' \
+            'CONFIG_PACKAGE_adguardhome=y' \
+            'CONFIG_PACKAGE_luci-app-adguardhome=y' \
+            > .config
           make defconfig
           echo "=== Key config verification ==="
           grep -q "^CONFIG_TARGET_rtl9617c_generic_DEVICE_youhua_pt1500_h10_2p5g=y" .config || { echo "MISSING: device profile"; exit 1; }
+          grep -q "^CONFIG_PACKAGE_luci=y" .config || { echo "MISSING: luci"; exit 1; }
+          grep -q "^CONFIG_PACKAGE_uhttpd=y" .config || { echo "MISSING: uhttpd (web server)"; exit 1; }
+          grep -q "^CONFIG_PACKAGE_luci-base=y" .config || { echo "MISSING: luci-base"; exit 1; }
+          grep -q "^CONFIG_PACKAGE_luci-app-firewall=y" .config || { echo "MISSING: luci-app-firewall"; exit 1; }
           grep -q "^CONFIG_PACKAGE_wireguard-tools=y" .config || { echo "MISSING: wireguard-tools"; exit 1; }
           grep -q "^CONFIG_PACKAGE_kmod-wireguard=y" .config || { echo "MISSING: kmod-wireguard"; exit 1; }
           grep -q "^CONFIG_PACKAGE_luci-proto-wireguard=y" .config || { echo "MISSING: luci-proto-wireguard"; exit 1; }
           grep -q "^CONFIG_PACKAGE_adguardhome=y" .config || { echo "MISSING: adguardhome"; exit 1; }
           grep -q "^CONFIG_PACKAGE_luci-app-adguardhome=y" .config || { echo "MISSING: luci-app-adguardhome"; exit 1; }
-          echo "[OK] pt1500_h10_2p5g + WireGuard + AdGuard Home config verified"
+          echo "[OK] pt1500_h10_2p5g + LuCI web UI + WireGuard + AdGuard Home config verified"
 
       - name: Download all sources
         run: |
@@ -100,9 +122,10 @@ jobs:
         run: |
           TAG="pt1500h10-wireguard-adg-$(date +%Y%m%d)-${GITHUB_RUN_NUMBER}"
           gh release create "$TAG" \
-            --title "PT1500-H10 2.5G (WireGuard + AdGuard Home) - $(date +%Y%m%d) build #${GITHUB_RUN_NUMBER}" \
+            --title "PT1500-H10 2.5G (LuCI + WireGuard + AdGuard Home) - $(date +%Y%m%d) build #${GITHUB_RUN_NUMBER}" \
             --notes "自动云编译产物
           - 机型: YouHua PT1500-H10 2.5G (youhua_pt1500_h10_2p5g, RTL9617C)
+          - Web 后台: LuCI (uhttpd, 防火墙/网络/系统页, 中文界面, autocore + cpufreq)
           - 插件: WireGuard (wireguard-tools + kmod-wireguard + luci-proto-wireguard)
           - 插件: AdGuard Home (adguardhome + luci-app-adguardhome)
           - 产物: sysupgrade.itb (正式刷机) / recovery.itb (恢复引导)" \
