@@ -222,7 +222,10 @@ jobs:
           uci -q commit dhcp
 
           # AdGuardHome 服务开机自启（包默认 enabled=0）
+          # work_dir 指向 /etc（overlay 持久分区）：默认 /var/lib/adguardhome
+          # 位于 tmpfs，重启会丢查询日志/统计/规则缓存
           uci -q set adguardhome.config.enabled='1'
+          uci -q set adguardhome.config.work_dir='/etc/adguardhome/work'
           uci -q commit adguardhome
 
           # 中文时区
