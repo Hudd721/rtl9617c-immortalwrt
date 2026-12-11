@@ -60,10 +60,19 @@ jobs:
       - name: Compute toolchain fingerprint
         id: tc
         run: |
+          # 只纳入真正决定工具链的路径：
+          #   tools/ toolchain/        工具链源码与补丁
+          #   target Makefile/config   GCC/libc/binutils 版本来源
+          #   include/                 kernel-version.mk 等全局定义
+          # 刻意排除 files-6.18/ patches-6.18/ dts/ 等纯内核内容：
+          # 内核驱动修改不该触发工具链重编（内核头文件来自 linux tarball 版本）。
           FP="$(
             {
-              find tools toolchain target/linux/rtl9617c include -type f -print0 2>/dev/null \
+              find tools toolchain include -type f -print0 2>/dev/null \
                 | LC_ALL=C sort -z | xargs -0 md5sum 2>/dev/null
+              for f in target/linux/rtl9617c/Makefile target/linux/rtl9617c/config-*; do
+                [ -f "$f" ] && md5sum "$f"
+              done
             } | md5sum | cut -c1-16
           )"
           echo "fingerprint=${FP}" >> "$GITHUB_OUTPUT"
@@ -605,4 +614,4 @@ jobs:
             --prerelease=false \
             bin/targets/rtl9617c/generic/*.itb || \
           echo "WARN: release creation failed, firmware is still available in artifacts"
-
+# 注：部分内容可能由AI生成
