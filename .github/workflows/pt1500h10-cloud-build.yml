@@ -217,8 +217,28 @@ jobs:
 
           cat > files/etc/uci-defaults/99-dns-takeover <<'EOF'
           #!/bin/sh
+          # LAN 出厂预设：192.168.11.1/24，DHCP 池 192.168.11.11 起、上限 90
+          # （uci start 是相对网段基址的偏移：start=11 → 首个租约 192.168.11.11）
+          uci -q set network.lan.ipaddr='192.168.11.1'
+          uci -q set network.lan.netmask='255.255.255.0'
+          uci -q set dhcp.lan.start='11'
+          uci -q set dhcp.lan.limit='90'
+          uci -q commit network
+
           # dnsmasq 让出 53 端口给 AdGuardHome，自己退守 54（继续负责 DHCP 和本地域名）
           uci -q set dhcp.@dnsmasq[0].port='54'
+          uci -q commit dhcp
+
+          # 清道夫：dnsmasq 遇到非法主机名（中文/空格/点号等）会拒绝启动整个服务，
+          # 导致 DHCP 全挂（crash loop）。这里在首启时把静态租约里的非法主机名删掉，
+          # 只保留 MAC→IP 绑定。
+          for s in $(uci show dhcp 2>/dev/null | sed -n 's/^dhcp\.\([^.]*\)=host$/\1/p'); do
+            nm="$(uci -q get dhcp.$s.name)"
+            if [ -n "$nm" ] && ! printf '%s' "$nm" | grep -qE '^[A-Za-z0-9_-]+$'; then
+              logger -t uci-defaults "removed invalid DHCP host name in section $s: $nm"
+              uci -q delete dhcp.$s.name
+            fi
+          done
           uci -q commit dhcp
 
           # AdGuardHome 服务开机自启（包默认 enabled=0）
@@ -226,6 +246,11 @@ jobs:
           # 位于 tmpfs，重启会丢查询日志/统计/规则缓存
           uci -q set adguardhome.config.enabled='1'
           uci -q set adguardhome.config.work_dir='/etc/adguardhome/work'
+          # 内存软上限 128MiB（GOMEMLIMIT，单位是字节）：设备只有 512MB RAM，
+          # 用户 yaml 的 cache_size=4194304 条 + 乐观缓存会让 Go 堆无上限增长，
+          # 最终触发 OOM killer 随机杀掉 dnsmasq（DHCP 随之消失）。软上限让
+          # Go GC 在逼近 128MB 时主动回收，不影响功能。
+          uci -q set adguardhome.config.memlimit='134217728'
           uci -q commit adguardhome
 
           # 中文时区
@@ -607,11 +632,12 @@ jobs:
             --title "PT1500-H10 2.5G (LuCI中文 + RTL9617C面板 + WireGuard + AdGuardHome) build #${GITHUB_RUN_NUMBER}" \
             --notes "自动云编译产物
           - 机型: YouHua PT1500-H10 2.5G (youhua_pt1500_h10_2p5g, RTL9617C)
+          - 网段: LAN 出厂 192.168.11.1/24, DHCP 192.168.11.11 起 / 上限 90
           - Web 后台: LuCI 中文界面 (Argon 主题, 防火墙/网络/系统页, autocore + cpufreq)
           - RTL9617C 特色: PON 管理面板 / QoS v2 / PE 卸载引擎 / FXS 电话口 / IPTV v2
           - 网络: BBR + CAKE, PPPoE/IPv6 协议页, tproxy/tun 内核模块, 常用诊断工具
           - 插件: WireGuard + AdGuard Home (预配置接管 53 端口, dnsmasq 退守 54)
-          - AdGuardHome: admin / 配置已预置 /etc/adguardhome/adguardhome.yaml, 管理页 :3000
+          - AdGuardHome: admin / 配置已预置 /etc/adguardhome/adguardhome.yaml, 管理页 :3000, 内存上限 128MiB
           - 时区: Asia/Shanghai
           - 产物: sysupgrade.itb (正式刷机) / recovery.itb (恢复引导)" \
             --prerelease=false \
