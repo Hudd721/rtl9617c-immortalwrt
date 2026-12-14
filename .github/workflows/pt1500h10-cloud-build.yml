@@ -133,6 +133,10 @@ jobs:
             (cd feeds/rtl9617c && git submodule update --init --recursive)
           fi
           ./scripts/feeds install -a
+          # 锁定 multiwan 到已确认版本 d237b16（crysister/luci-app-rtl9617c-multiwan main 当前 tip，
+          # 防止 feed 子模块指针漂移导致不可复现编译）
+          (cd feeds/rtl9617c/luci-app-rtl9617c-multiwan 2>/dev/null && \
+            git checkout d237b16cfb9416c730ef3a2e7e8c3a6c462c7bfe) || true
           # LuCI 首页温度与硬件熵源补丁（feed 作者提供，幂等）
           if [ -x feeds/rtl9617c/apply-luci-patches.sh ]; then
             ./feeds/rtl9617c/apply-luci-patches.sh "$(pwd)" || true
@@ -160,6 +164,7 @@ jobs:
             'CONFIG_PACKAGE_luci-app-rtl9617c-pe=y' \
             'CONFIG_PACKAGE_luci-app-rtl9617c-fxs=y' \
             'CONFIG_PACKAGE_luci-app-rtl9617c-iptv-v2=y' \
+            'CONFIG_PACKAGE_luci-app-rtl9617c-multiwan=y' \
             'CONFIG_PACKAGE_kmod-nft-tproxy=y' \
             'CONFIG_PACKAGE_kmod-nft-socket=y' \
             'CONFIG_PACKAGE_kmod-tun=y' \
@@ -197,6 +202,7 @@ jobs:
           grep -q "^CONFIG_PACKAGE_luci-app-rtl9617c-qos-v2=y" .config || { echo "MISSING: luci-app-rtl9617c-qos-v2 (QoS 面板)"; exit 1; }
           grep -q "^CONFIG_PACKAGE_luci-app-rtl9617c-pe=y" .config || { echo "MISSING: luci-app-rtl9617c-pe (PE 卸载引擎面板)"; exit 1; }
           grep -q "^CONFIG_PACKAGE_luci-app-rtl9617c-fxs=y" .config || { echo "MISSING: luci-app-rtl9617c-fxs (电话口面板)"; exit 1; }
+          grep -q "^CONFIG_PACKAGE_luci-app-rtl9617c-multiwan=y" .config || { echo "MISSING: luci-app-rtl9617c-multiwan (多WAN面板)"; exit 1; }
           grep -q "^CONFIG_PACKAGE_wireguard-tools=y" .config || { echo "MISSING: wireguard-tools"; exit 1; }
           grep -q "^CONFIG_PACKAGE_kmod-wireguard=y" .config || { echo "MISSING: kmod-wireguard"; exit 1; }
           grep -q "^CONFIG_PACKAGE_luci-proto-wireguard=y" .config || { echo "MISSING: luci-proto-wireguard"; exit 1; }
@@ -643,4 +649,5 @@ jobs:
             --prerelease=false \
             bin/targets/rtl9617c/generic/*.itb || \
           echo "WARN: release creation failed, firmware is still available in artifacts"
+# 注：部分内容可能由AI生成
 # 注：部分内容可能由AI生成
