@@ -165,6 +165,10 @@ jobs:
             'CONFIG_PACKAGE_luci-app-rtl9617c-fxs=y' \
             'CONFIG_PACKAGE_luci-app-rtl9617c-iptv-v2=y' \
             'CONFIG_PACKAGE_luci-app-rtl9617c-multiwan=y' \
+            'CONFIG_PACKAGE_luci-i18n-rtl9617c-multiwan-zh-cn=y' \
+            'CONFIG_PACKAGE_rtp2httpd=y' \
+            'CONFIG_PACKAGE_luci-app-rtp2httpd=y' \
+            'CONFIG_PACKAGE_luci-i18n-rtp2httpd-zh-hans=y' \
             'CONFIG_PACKAGE_kmod-nft-tproxy=y' \
             'CONFIG_PACKAGE_kmod-nft-socket=y' \
             'CONFIG_PACKAGE_kmod-tun=y' \
@@ -203,6 +207,10 @@ jobs:
           grep -q "^CONFIG_PACKAGE_luci-app-rtl9617c-pe=y" .config || { echo "MISSING: luci-app-rtl9617c-pe (PE 卸载引擎面板)"; exit 1; }
           grep -q "^CONFIG_PACKAGE_luci-app-rtl9617c-fxs=y" .config || { echo "MISSING: luci-app-rtl9617c-fxs (电话口面板)"; exit 1; }
           grep -q "^CONFIG_PACKAGE_luci-app-rtl9617c-multiwan=y" .config || { echo "MISSING: luci-app-rtl9617c-multiwan (多WAN面板)"; exit 1; }
+          grep -q "^CONFIG_PACKAGE_luci-i18n-rtl9617c-multiwan-zh-cn=y" .config || { echo "MISSING: luci-i18n-rtl9617c-multiwan-zh-cn (多WAN中文包)"; exit 1; }
+          grep -q "^CONFIG_PACKAGE_rtp2httpd=y" .config || { echo "MISSING: rtp2httpd (IPTV组播转单播)"; exit 1; }
+          grep -q "^CONFIG_PACKAGE_luci-app-rtp2httpd=y" .config || { echo "MISSING: luci-app-rtp2httpd (rtp2httpd面板)"; exit 1; }
+          grep -q "^CONFIG_PACKAGE_luci-i18n-rtp2httpd-zh-hans=y" .config || { echo "MISSING: luci-i18n-rtp2httpd-zh-hans (rtp2httpd中文包)"; exit 1; }
           grep -q "^CONFIG_PACKAGE_wireguard-tools=y" .config || { echo "MISSING: wireguard-tools"; exit 1; }
           grep -q "^CONFIG_PACKAGE_kmod-wireguard=y" .config || { echo "MISSING: kmod-wireguard"; exit 1; }
           grep -q "^CONFIG_PACKAGE_luci-proto-wireguard=y" .config || { echo "MISSING: luci-proto-wireguard"; exit 1; }
@@ -233,6 +241,10 @@ jobs:
 
           # dnsmasq 让出 53 端口给 AdGuardHome，自己退守 54（继续负责 DHCP 和本地域名）
           uci -q set dhcp.@dnsmasq[0].port='54'
+          # 关键：dnsmasq 端口≠53 时不再自动下发 DHCP option 6（DNS 服务器），
+          # 必须显式指定 6,192.168.11.1（= AdGuardHome 监听地址），否则 LAN v4 客户端
+          # 拿不到 DNS 服务器（Windows 只剩主 DNS 后缀 lan，ADH 后台看不到 v4 客户端）
+          uci -q add_list dhcp.lan.dhcp_option='6,192.168.11.1'
           uci -q commit dhcp
 
           # 清道夫：dnsmasq 遇到非法主机名（中文/空格/点号等）会拒绝启动整个服务，
@@ -429,7 +441,7 @@ jobs:
               name: 217heidai
               id: 1781716937
             - enabled: true
-              url: http://192.168.11.2/adg-rule/adguardhome_rule.txt
+              url: https://raw.githubusercontent.com/Hudd721/anti-ad-myself/refs/heads/myself/adguardhome_rule.txt
               name: myself
               id: 1781716939
             - enabled: true
